@@ -1,0 +1,26 @@
+{
+  "name": "learnedleague-scraper",
+  "version": "1.0.0",
+  "description": "A scraper for LearnedLeague trivia questions and answers",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test-auth": "node src/test-auth.js",
+    "scrape": "node src/index.js",
+    "scrape:current": "node src/index.js --season 104",
+    "scrape:csv": "node src/index.js --format csv",
+    "test": "node src/test.js"
+  },
+  "keywords": [
+    "scraper",
+    "playwright",
+    "learnedleague",
+    "trivia"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^16.4.1",
+    "playwright": "^1.42.1"
+  }
+}
