@@ -115,7 +115,7 @@ function getDifficultyLevel(percentCorrect) {
     return "easy";
   } else if (percentCorrect >= 50) {
     return "medium";
-  } else if (percentCorrect >= 20) {
+  } else if (percentCorrect >= 30) {
     return "hard";
   } else {
     return "very-hard";

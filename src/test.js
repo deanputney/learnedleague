@@ -7,6 +7,7 @@ const {
   validateData,
   cleanData,
   organizeQuestions,
+  getDifficultyLevel,
 } = require("./processor");
 const { config } = require("./config");
 
@@ -124,6 +125,23 @@ function testCleanData() {
   console.log("✓ cleanData tests passed");
 }
 
+// Test getDifficultyLevel
+function testGetDifficultyLevel() {
+  console.log("Testing getDifficultyLevel...");
+
+  assert.equal(getDifficultyLevel(85), "easy", "85% should be easy");
+  assert.equal(getDifficultyLevel(80), "easy", "80% should be easy");
+  assert.equal(getDifficultyLevel(65), "medium", "65% should be medium");
+  assert.equal(getDifficultyLevel(50), "medium", "50% should be medium");
+  assert.equal(getDifficultyLevel(45), "medium", "45% should be medium");
+  assert.equal(getDifficultyLevel(35), "hard", "35% should be hard");
+  assert.equal(getDifficultyLevel(30), "hard", "30% should be hard");
+  assert.equal(getDifficultyLevel(15), "very-hard", "15% should be very-hard");
+  assert.equal(getDifficultyLevel(null), "unknown", "null should be unknown");
+
+  console.log("✓ getDifficultyLevel tests passed");
+}
+
 // Test organizeQuestions
 function testOrganizeQuestions() {
   console.log("Testing organizeQuestions...");
@@ -214,6 +232,7 @@ function runTests() {
     testGenerateMatchUrl();
     testValidateData();
     testCleanData();
+    testGetDifficultyLevel();
     testOrganizeQuestions();
 
     console.log("\n✓ All tests passed!");

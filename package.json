@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/index.js",
     "test-auth": "node src/test-auth.js",
+    "test-html": "node src/test-html.js",
     "scrape": "node src/index.js",
     "scrape:current": "node src/index.js --season 104",
     "scrape:csv": "node src/index.js --format csv",

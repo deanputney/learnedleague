@@ -2,6 +2,7 @@
 node_modules/
 .pnp/
 .pnp.js
+package-lock.json
 
 # Environment variables
 .env
@@ -19,6 +20,7 @@ yarn-error.log*
 lerna-debug.log*
 
 # Output files
+data/
 output/
 
 # Misc
@@ -26,4 +28,4 @@ output/
 .idea/
 .vscode/
 *.swp
-*.swo 
+*.swo

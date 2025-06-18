@@ -1,12 +1,19 @@
 // Main entry point for LearnedLeague scraper
-const { scrapeSeason } = require("./scraper");
+const { scrapeSeason, launchBrowser, loginToLearnedLeague } = require("./scraper");
 const {
   processData,
   validateData,
   cleanData,
   organizeQuestions,
 } = require("./processor");
-const { saveToJson, saveToCsv } = require("./storage");
+const {
+  saveToJson,
+  saveToCsv,
+  saveMatchData,
+  saveQuestionsData,
+  saveOrganizedData,
+  matchExists,
+} = require("./storage");
 const { config } = require("./config");
 
 /**
@@ -15,6 +22,8 @@ const { config } = require("./config");
  * @returns {Promise<void>}
  */
 async function main(options = {}) {
+  let browser = null;
+  
   try {
     console.log("Starting LearnedLeague scraper...");
 
@@ -23,59 +32,89 @@ async function main(options = {}) {
     const startMatch = options.startMatch || config.scraping.startMatch;
     const endMatch = options.endMatch || config.scraping.endMatch;
     const outputFormat = options.outputFormat || config.output.defaultFormat;
+    const skipExisting =
+      options.skipExisting !== undefined ? options.skipExisting : true;
 
     console.log(`Scraping season ${season}, matches ${startMatch}-${endMatch}`);
+    console.log(`Skip existing data: ${skipExisting ? "Yes" : "No"}`);
 
-    // Scrape the season
-    const rawData = await scrapeSeason(season, startMatch, endMatch);
-    console.log(`Scraped ${rawData.length} matches`);
+    // Launch browser and create page
+    const browserInstance = await launchBrowser();
+    browser = browserInstance.browser;
+    const context = browserInstance.context;
+    const page = await context.newPage();
 
-    // Process the data
-    const processedMatches = [];
+    // Login to Learned League
+    await loginToLearnedLeague(page);
 
-    for (const matchData of rawData) {
-      try {
-        // Validate the data
-        validateData(matchData);
+    // Scrape the season with progressive saving
+    const seasonResults = await scrapeSeason(page, season, {
+      startMatch,
+      endMatch,
+      progressiveSave: true,
+      skipExisting,
+      onMatchScraped: async (matchData) => {
+        try {
+          // Skip processing if this match already exists and skipExisting is true
+          if (skipExisting && matchExists(season, matchData.match)) {
+            console.log(
+              `Match ${season}.${matchData.match} already exists, skipping.`
+            );
+            return null;
+          }
 
-        // Clean the data
-        const cleanedData = cleanData(matchData);
+          // Validate and clean the data
+          validateData(matchData);
+          const cleanedData = cleanData(matchData);
 
-        // Process the data
-        const processedData = processData(cleanedData);
+          // Process the data
+          const processedData = processData(cleanedData);
 
-        processedMatches.push(processedData);
-      } catch (error) {
-        console.error(`Error processing match ${matchData.match}:`, error);
-      }
-    }
+          // Save individual match data immediately
+          await saveMatchData(processedData);
+
+          return processedData;
+        } catch (error) {
+          console.error(`Error processing match ${matchData.match}:`, error);
+          return null;
+        }
+      },
+    });
+
+    const processedMatches = seasonResults.matches || [];
+    console.log(`Processed ${processedMatches.filter(Boolean).length} matches`);
+
+    // Filter out null values from skipped or failed matches
+    const validMatches = processedMatches.filter(Boolean);
 
     // Organize questions by category
-    const allQuestions = processedMatches.flatMap((match) => match.questions);
+    const allQuestions = validMatches.flatMap((match) => match.questions);
     const organizedQuestions = organizeQuestions(allQuestions);
 
-    // Generate output filenames
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const matchesFilename = `season-${season}-matches-${timestamp}.${outputFormat}`;
-    const questionsFilename = `season-${season}-questions-${timestamp}.${outputFormat}`;
-    const organizedFilename = `season-${season}-organized-${timestamp}.json`;
+    // Save the questions and organized data
+    await saveQuestionsData(allQuestions, season);
+    await saveOrganizedData(organizedQuestions, season);
 
-    // Save the data
-    if (outputFormat === "json") {
-      await saveToJson(processedMatches, matchesFilename);
-      await saveToJson(allQuestions, questionsFilename);
-      await saveToJson(organizedQuestions, organizedFilename);
-    } else if (outputFormat === "csv") {
-      await saveToCsv(processedMatches, matchesFilename);
+    if (outputFormat === "csv") {
+      const questionsFilename = `season-${season}-questions.csv`;
       await saveToCsv(allQuestions, questionsFilename);
-      // CSV isn't suitable for nested data like organizedQuestions
-      await saveToJson(organizedQuestions, organizedFilename);
     }
+
+    // Always compile the master CSV with all seasons after scraping
+    console.log("Compiling master CSV with all seasons...");
+    const { compileDataToCSV } = require("./compile-csv");
+    await compileDataToCSV();
 
     console.log("Scraper completed successfully");
   } catch (error) {
     console.error("An error occurred:", error);
     process.exit(1);
+  } finally {
+    // Close the browser if it was opened
+    if (browser) {
+      await browser.close();
+      console.log("Browser closed");
+    }
   }
 }
 
@@ -98,6 +137,8 @@ function parseArguments() {
       options.endMatch = parseInt(args[++i], 10);
     } else if (arg === "--format" && i + 1 < args.length) {
       options.outputFormat = args[++i];
+    } else if (arg === "--force") {
+      options.skipExisting = false;
     } else if (arg === "--help") {
       showHelp();
       process.exit(0);
@@ -122,6 +163,7 @@ Options:
   --start NUM     Starting match number (default: 1)
   --end NUM       Ending match number (default: 25)
   --format FORMAT Output format: json or csv (default: json)
+  --force         Force scraping even if data already exists
   --help          Show this help message
   `);
 }

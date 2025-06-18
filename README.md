@@ -1,63 +1,59 @@
-# LearnedLeague Scraper
+# LearnedLeague Question Scraper
 
-A Node.js scraper for LearnedLeague trivia questions and answers. This tool allows you to extract and save questions from LearnedLeague matches.
+A Node.js-based web scraper for collecting LearnedLeague question data and compiling it into useful formats.
 
 ## Features
 
-- Scrapes questions, answers, categories, and difficulty information
-- Uses Chrome's user profile for authentication
-- Supports CSV and JSON output formats
-- Categorizes questions by difficulty and category
-- Handles errors and retries failed requests
-- Command-line interface with customizable options
+- Scrape question data from LearnedLeague matches
+- Save data for individual matches in JSON format
+- Compile all match data into a single CSV file
+- Skip existing matches to avoid redundant scraping
+- Organize data by season and match
 
-## Requirements
+## Prerequisites
 
-- Node.js (v14 or later)
-- Google Chrome installed
-- A LearnedLeague account with access to questions
+- Node.js 14.x or higher
+- npm or yarn
 
 ## Installation
 
-1. Clone the repository
+1. Clone this repository
 2. Install dependencies:
 
 ```bash
 npm install
 ```
 
-3. Copy the example environment file:
+## Configuration
 
-```bash
-cp .env.example .env
+The configuration is stored in `src/config.js`. You may need to update the following settings:
+
+- `browser.userDataDir`: Path to your Chrome user data directory for authentication
+- `browser.headless`: Whether to run the browser in headless mode (set to `false` for debugging)
+- `scraping.defaultSeason`: Default season number to scrape
+
+You can also create a `.env` file to override these settings:
+
 ```
-
-4. Customize the `.env` file as needed (the default Chrome profile path is pre-configured for Mac)
+USER_DATA_DIR=/path/to/your/chrome/profile
+HEADLESS=false
+DEFAULT_SEASON=90
+```
 
 ## Usage
 
-Before using the scraper, you need to test authentication:
+### Scraping Match Data
+
+To scrape data for a specific season:
 
 ```bash
-npm run test-auth
+node src/index.js --season 90
 ```
 
-This will open a Chrome window. If you're not already logged in to LearnedLeague, it will wait for you to log in manually.
-
-### Basic Usage
-
-To scrape the current season (default: 104):
+Or use the test scraper with more options:
 
 ```bash
-npm run scrape
-```
-
-### Command Line Options
-
-You can customize the scraping with command-line options:
-
-```bash
-node src/index.js --season 104 --start 1 --end 25 --format json
+node src/test-scraper.js --start-season 90 --end-season 91 --skip-existing
 ```
 
 Available options:
@@ -65,51 +61,81 @@ Available options:
 - `--season NUM`: Season number to scrape
 - `--start NUM`: Starting match number (default: 1)
 - `--end NUM`: Ending match number (default: 25)
-- `--format FORMAT`: Output format: json or csv (default: json)
-- `--help`: Show help message
+- `--force`: Force re-scraping even if data already exists
+- `--skip-existing`: Skip matches that have already been scraped (default)
+- `--start-season`: Starting season number (for test-scraper.js)
+- `--end-season`: Ending season number (for test-scraper.js)
 
-### Predefined Scripts
+### Compiling to CSV
 
-- `npm run start`: Run the scraper with default options
-- `npm run test-auth`: Test authentication
-- `npm run scrape`: Run the scraper with default options
-- `npm run scrape:current`: Scrape the current season (104)
-- `npm run scrape:csv`: Scrape with CSV output format
+To compile all scraped match data into a single CSV file:
 
-## Output
-
-The scraper generates three files in the `output` directory:
-
-1. `season-{NUM}-matches-{TIMESTAMP}.{FORMAT}`: All match data
-2. `season-{NUM}-questions-{TIMESTAMP}.{FORMAT}`: All questions as a flat list
-3. `season-{NUM}-organized-{TIMESTAMP}.json`: Questions organized by category and difficulty
-
-## Configuration
-
-You can customize the scraper's behavior through the `.env` file:
-
+```bash
+node src/compile-csv.js
 ```
-# Browser settings
-USER_DATA_DIR=/path/to/chrome/profile
-HEADLESS=false
-SLOW_MO=100
 
-# Scraping settings
-DEFAULT_SEASON=104
-START_MATCH=1
-END_MATCH=25
-DELAY=1000
-RETRIES=3
-TIMEOUT=30000
+Available options:
 
-# Output settings
-OUTPUT_DIR=./output
-DEFAULT_FORMAT=json
+- `--data-dir DIR`: Directory containing the season data (default: ./data)
+- `--output FILE`: Output CSV file path (default: ./output/all_matches.csv)
+
+## Project Structure
+
+- `src/`: Source code directory
+  - `scraper.js`: Core scraping functionality
+  - `index.js`: Main entry point for scraping
+  - `test-scraper.js`: Testing script with additional options
+  - `compile-csv.js`: Script to compile data into CSV
+  - `processor.js`: Data processing utilities
+  - `storage.js`: File storage utilities
+  - `config.js`: Configuration module
+- `data/`: Directory where scraped data is stored
+  - `season_XX/`: Individual season directories
+    - `match_Y.json`: Individual match data files
+- `output/`: Directory where compiled data is saved
+
+## Data Format
+
+Each match is saved in JSON format with the following structure:
+
+```json
+{
+  "season": 90,
+  "match": 1,
+  "date": "August 9, 2021: LL90 Match Day 1 Results",
+  "questions": [
+    {
+      "number": 1,
+      "category": "TELEVISION",
+      "text": "Question text goes here",
+      "answer": "ANSWER",
+      "difficulty": null,
+      "season": 90,
+      "match": 1
+    }
+    // More questions...
+  ]
+}
 ```
+
+The compiled CSV includes all questions from all matches with the following columns:
+
+- Season
+- Match
+- Date
+- Question #
+- Category
+- Question Text
+- Answer
+- Difficulty
+
+## Authentication
+
+The scraper uses your existing browser cookies for authentication. It accesses your Chrome profile to use your existing LearnedLeague login. Make sure you are already logged in to LearnedLeague in Chrome before running the scraper.
 
 ## License
 
-ISC
+MIT
 
 ## Contributing
 
