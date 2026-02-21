@@ -1,6 +1,7 @@
 // Test script for the improved scraper
 const fs = require("fs").promises;
 const path = require("path");
+const assert = require("assert/strict");
 const { chromium } = require("playwright");
 const { scrapeMatch, scrapeLearnedLeagueData } = require("./scraper");
 
@@ -26,6 +27,20 @@ async function testScraper() {
     // Use our scraper on the loaded page (with season 104, match 25)
     const result = await scrapeMatch(page, 104, 25, true);
 
+    const expectedDifficulties = [39, 42, 43, 33, 47, 38];
+    assert.equal(
+      result.questions.length,
+      expectedDifficulties.length,
+      `Expected ${expectedDifficulties.length} questions`
+    );
+    result.questions.forEach((question, index) => {
+      assert.equal(
+        question.difficulty,
+        expectedDifficulties[index],
+        `Unexpected difficulty for Q${question.number}`
+      );
+    });
+
     // Display the results
     console.log("\nScraped Questions:");
     result.questions.forEach((q) => {
@@ -35,6 +50,7 @@ async function testScraper() {
         `Text: ${q.text.substring(0, 100)}${q.text.length > 100 ? "..." : ""}`
       );
       console.log(`Answer: ${q.answer}`);
+      console.log(`Difficulty: ${q.difficulty}`);
     });
 
     // Save results to a file
