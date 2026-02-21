@@ -162,6 +162,35 @@ async function scrapeMatch(page, season, match, options = {}) {
     // Extract match date
     matchData.date = await extractText(page, ".matchday");
 
+    // Extract leaguewide per-question difficulty values from the stats table.
+    // The row layout is: [Leaguewide, Avg, Q1, Q2, ..., Qn, Total].
+    const leaguewideDifficultyCells = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll("tr"));
+      const leaguewideRow = rows.find((row) => {
+        const firstCell = row.querySelector("td");
+        return firstCell && firstCell.textContent.trim() === "Leaguewide";
+      });
+
+      if (!leaguewideRow) {
+        return [];
+      }
+
+      const cellValues = Array.from(leaguewideRow.querySelectorAll("td")).map(
+        (cell) => cell.textContent.replace(/\s+/g, " ").trim()
+      );
+
+      if (cellValues.length <= 2) {
+        return [];
+      }
+
+      return cellValues.slice(2);
+    });
+
+    const questionDifficulties = leaguewideDifficultyCells.map((value) => {
+      const numeric = Number.parseFloat(value.replace(/[^0-9.-]/g, ""));
+      return Number.isFinite(numeric) ? numeric : null;
+    });
+
     // ======= APPROACH 1: DOM-based question extraction =======
     console.log("Attempting DOM-based question extraction...");
 
@@ -264,7 +293,8 @@ async function scrapeMatch(page, season, match, options = {}) {
           category,
           text: questionText,
           answer: answer || "(not found)",
-          difficulty: null,
+          difficulty:
+            questionDifficulties.length > i ? questionDifficulties[i] : null,
           season,
           match,
         });
@@ -348,7 +378,10 @@ async function scrapeMatch(page, season, match, options = {}) {
               category,
               text,
               answer,
-              difficulty: null,
+              difficulty:
+                questionDifficulties.length >= qNum
+                  ? questionDifficulties[qNum - 1]
+                  : null,
               season,
               match,
             });
